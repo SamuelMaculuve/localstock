@@ -57,13 +57,39 @@ SITE_ASSETS_OVERWRITE=1 php artisan db:seed --class=SiteAssetsSeeder --force
 
 ## Ficheiros dos produtos (não estão no git)
 
-Os ficheiros dos produtos carregados pelos contribuidores (fotos e ZIPs em `storage/app/public/uploads/Product`, cerca de 482 MB) não vão para o git, porque `/storage/app` está no `.gitignore`. Para os levar para produção, copie-os diretamente:
+Os ficheiros dos produtos carregados pelos contribuidores (fotos e ZIPs em `storage/app/public/uploads/Product`, cerca de 482 MB) não vão para o git, porque `/storage/app` está no `.gitignore`. Sem estes ficheiros, as secções "Coleções mais recentes", "Em tendência" e as páginas de produto aparecem sem imagens em produção.
+
+### Opção A: ZIP pelo cPanel (alojamento partilhado)
+
+1. No computador local, gere o ZIP. Os nomes ficam em UTF-8, para os acentos (ç, ó) sobreviverem no Linux:
+   ```bash
+   cd storage/app/public
+   python3 -c "
+   import zipfile,os,unicodedata as u
+   with zipfile.ZipFile('$HOME/Desktop/localstock-uploads-produtos.zip','w',zipfile.ZIP_STORED,allowZip64=True) as z:
+       for f in sorted(os.listdir('uploads/Product')):
+           if f!='.DS_Store': z.write('uploads/Product/'+f, u.normalize('NFC','uploads/Product/'+f))"
+   ```
+   > Não use o "Comprimir" do Finder nem o `zip` do macOS. Esses não marcam os nomes como UTF-8 e os ficheiros com acentos ficam com o nome errado no servidor.
+2. No cPanel, abra o **Gestor de Ficheiros**, entre na pasta `<site>/storage/app/public/` e carregue o ZIP. Depois clique em **Extrair** nessa mesma pasta. O ZIP já contém `uploads/Product/...`.
+3. Apague o ZIP do servidor.
+
+Se o limite de upload do cPanel for menor que o ZIP (cerca de 480 MB), use FTP/SFTP (por exemplo, FileZilla) para enviar a pasta `uploads/Product` para `storage/app/public/uploads/`.
+
+### Opção B: rsync (com acesso SSH)
 
 ```bash
 rsync -avz storage/app/public/uploads/Product/ utilizador@servidor:/caminho/do/site/storage/app/public/uploads/Product/
 ```
 
-Os registos destes ficheiros (`file_managers`, `products`, `product_variations`) têm de vir com a base de dados.
+### Verificar em produção
+
+```bash
+php artisan storage:link
+php artisan tinker --execute="echo App\Models\FileManager::where('path','like','uploads/Product/%')->get()->reject(fn(\$f)=>Storage::disk(\$f->storage_type)->exists(\$f->path))->count().' ficheiros em falta'.PHP_EOL;"
+```
+
+O resultado deve ser `0 ficheiros em falta`. Se for maior, os registos da base de dados de produção (`file_managers`, `products`, `product_variations`) não correspondem aos ficheiros enviados. Nesse caso, a base de dados de produção tem de ser exportada do mesmo ambiente de onde vieram os ficheiros.
 
 ## Personalizar
 
