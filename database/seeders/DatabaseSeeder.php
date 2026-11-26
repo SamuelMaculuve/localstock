@@ -90,6 +90,11 @@ class DatabaseSeeder extends Seeder
             $this->command->error('Error trace: ' . $e->getTraceAsString());
         }
 
+        // Português como idioma por defeito + tradução do conteúdo de demonstração
+        $this->command->info('');
+        $this->command->info('  Traduzindo o conteúdo para português...');
+        $this->call(PortugueseContentSeeder::class);
+
         // Criar usuários de teste DEPOIS do SQL (para não serem apagados)
         $this->command->info('');
         $this->command->info('═══════════════════════════════════════════════════════');

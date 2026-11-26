@@ -28,7 +28,7 @@ class GatewayRequest extends FormRequest
                 'bank.name.0' => 'required_if:gateway_slug,bank|max:255',
                 'bank.name.*' => 'required_if:gateway_slug,bank|max:255',
                 'bank.details.*' => 'required_if:gateway_slug,bank|max:255',
-                'key' => 'required_unless:gateway_slug,bank,stripe,cash,wallet',
+                'key' => 'required_unless:gateway_slug,bank,stripe,cash,wallet,paysuite',
                 'url' => 'required_if:gateway_slug,flutterwave',
                 'secret' => 'required_unless:gateway_slug,bank,mollie,paystack,coinbase,cash,wallet,xendit',
                 'currency.*' => 'required',

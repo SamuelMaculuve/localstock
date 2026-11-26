@@ -6,3 +6,4 @@ use App\Http\Controllers\Customer\CheckoutController;
 ////call back
 Route::match(array('GET', 'POST'), 'verify/{type}', [CheckoutController::class, 'verify'])->name('payment.verify');
 Route::match(array('GET', 'POST'), 'subscription/webhook', [CheckoutController::class, 'webhook'])->name('payment.subscription.webhook');
+Route::post('paysuite/webhook', [CheckoutController::class, 'paysuiteWebhook'])->name('payment.paysuite.webhook');

@@ -757,6 +757,9 @@ class CheckoutController extends Controller
                 $entity->save();
             }
 
+            // Alguns gateways (ex.: PaySuite) não devolvem o id do pagamento no retorno: usa o guardado no checkout.
+            $payment_id = $payment_id ?: $entity->payment_id;
+
             $payment_data = $this->confirmPayment($gateway, $payment_id, $payerId);
 
             if ($payment_data['success'] && $payment_data['data']['payment_status'] == 'success') {
@@ -778,6 +781,30 @@ class CheckoutController extends Controller
 
     private function onPaymentSuccess($entity)
     {
+        $this->applyPaymentSuccess($entity);
+
+        DB::commit();
+        return redirect()->route('customer.checkout.success', ['success' => true, 'message' => __('Your payment has been successful!')]);
+    }
+
+    /**
+     * Marca o pagamento como pago e entrega o que foi comprado, uma única vez.
+     * Deve correr dentro de uma transacção: bloqueia a linha para que o retorno do browser
+     * e o webhook não creditem o mesmo pagamento duas vezes.
+     */
+    private function applyPaymentSuccess($entity): bool
+    {
+        $entity = $entity::lockForUpdate()->find($entity->id);
+        if (is_null($entity)) {
+            return false;
+        }
+        if ($entity instanceof WalletMoney && $entity->status == WALLET_MONEY_STATUS_PAID) {
+            return false;
+        }
+        if ($entity instanceof Order && $entity->payment_status == ORDER_PAYMENT_STATUS_PAID) {
+            return false;
+        }
+
         // For wallet payment
         if ($entity instanceof WalletMoney) {
             $entity->status = WALLET_MONEY_STATUS_PAID;
@@ -806,8 +833,7 @@ class CheckoutController extends Controller
             }
         }
 
-        DB::commit();
-        return redirect()->route('customer.checkout.success', ['success' => true, 'message' => __('Your payment has been successful!')]);
+        return true;
     }
 
     private function onPaymentFailure()
@@ -886,6 +912,68 @@ class CheckoutController extends Controller
         }
     }
 
+
+    /**
+     * Webhook da PaySuite (payment.success / payment.failed).
+     * O corpo só indica QUAL pagamento mudou; o estado é confirmado com GET /payments/{id}.
+     */
+    public function paysuiteWebhook(Request $request)
+    {
+        $gateway = Gateway::where('gateway_slug', PAYSUITE)->first();
+        if (is_null($gateway)) {
+            return response()->json(['success' => false, 'message' => 'Gateway not found'], 404);
+        }
+
+        $paymentService = new Payment(PAYSUITE, ['currency' => $gateway->gateway_currency]);
+        $verified = $paymentService->handleWebhook($request);
+        if (!$verified['success']) {
+            Log::warning('PaySuite webhook rejected: ' . $verified['message']);
+            return response()->json(['success' => false, 'message' => $verified['message']], 401);
+        }
+
+        $event = $verified['event'];
+        if (!Str::startsWith($event['event'] ?? '', 'payment.')) {
+            return response()->json(['success' => true, 'ignored' => $event['event'] ?? null]);
+        }
+
+        $paymentId = $event['data']['id'] ?? null;
+        if (empty($paymentId)) {
+            return response()->json(['success' => false, 'message' => 'Missing payment id'], 400);
+        }
+
+        $entity = Order::where('payment_id', $paymentId)->where('gateway_id', $gateway->id)->first()
+            ?? WalletMoney::where('payment_id', $paymentId)->where('gateway_name', PAYSUITE)->first();
+
+        // Pagamento que não é nosso (ex.: link criado no painel): confirma recepção para parar as tentativas.
+        if (is_null($entity)) {
+            return response()->json(['success' => true, 'unknown' => $paymentId]);
+        }
+
+        try {
+            $confirmation = $paymentService->paymentConfirmation($paymentId);
+            $status = $confirmation['data']['payment_status'] ?? null;
+
+            if ($confirmation['success'] && $status === 'success') {
+                DB::transaction(fn () => $this->applyPaymentSuccess($entity));
+            } elseif ($status === 'failed') {
+                if ($entity instanceof Order) {
+                    Order::where('id', $entity->id)->where('payment_status', ORDER_PAYMENT_STATUS_PENDING)
+                        ->update(['payment_status' => ORDER_PAYMENT_STATUS_CANCELLED]);
+                } else {
+                    WalletMoney::where('id', $entity->id)->where('status', WALLET_MONEY_STATUS_PENDING)
+                        ->update(['status' => WALLET_MONEY_STATUS_CANCELLED]);
+                }
+            } elseif (is_null($status)) {
+                // Não foi possível consultar a PaySuite: 5xx faz a PaySuite tentar de novo.
+                return response()->json(['success' => false], 502);
+            }
+
+            return response()->json(['success' => true, 'status' => $status]);
+        } catch (\Exception $e) {
+            Log::error('PaySuite webhook error: ' . $e->getMessage());
+            return response()->json(['success' => false], 502);
+        }
+    }
 
     public function webhook(Request $request)
     {

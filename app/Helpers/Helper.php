@@ -747,6 +747,11 @@ function gatewaySettings()
             ["label" => "Industry Type", "name" => "url", "is_show" => 0],
             ["label" => "Login ID", "name" => "key", "is_show" => 0],
             ["label" => "Transaction Key", "name" => "secret", "is_show" => 0]
+        ],
+        "paysuite" => [
+            ["label" => "Webhook URL", "name" => "url", "is_show" => 1],
+            ["label" => "Webhook Secret", "name" => "key", "is_show" => 1],
+            ["label" => "API Token", "name" => "secret", "is_show" => 1]
         ]
     ];
 

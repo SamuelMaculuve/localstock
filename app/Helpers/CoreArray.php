@@ -102,6 +102,7 @@ function getCurrency($currency = null, $only_symbol = false)
         "MDL" => array("name" => "Moldovan Leu", "symbol" => "L"),
         "MNT" => array("name" => "Mongolian Tugrik", "symbol" => "₮"),
         "MAD" => array("name" => "Moroccan Dirham", "symbol" => "MAD"),
+        "MZN" => array("name" => "Mozambican Metical", "symbol" => "MT"),
         "MZM" => array("name" => "Mozambican Metical", "symbol" => "MT"),
         "MMK" => array("name" => "Myanmar Kyat", "symbol" => "K"),
         "NAD" => array("name" => "Namibian Dollar", "symbol" => "$"),
@@ -594,6 +595,7 @@ function getPaymentServiceClass($input = null)
         ALIPAY => 'App\Http\Services\Addon\Gateway\AlipayService',
         PADDLE => 'App\Http\Services\Addon\Gateway\PaddleService',
         XENDIT => 'App\Http\Services\Addon\Gateway\XenditService',
+        PAYSUITE => 'App\Http\Services\Payment\PaysuiteService',
         BANK => 'App\Http\Services\Payment\BankService',  // Add the bank service here
         CASH => 'App\Http\Services\Payment\CashService',  // Add the cash service here
         WALLET => 'App\Http\Services\Payment\WalletService',  // Add the wallet service here

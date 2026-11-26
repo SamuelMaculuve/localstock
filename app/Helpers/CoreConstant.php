@@ -111,6 +111,7 @@ const PAYMOB = 'paymob';
 const AUTHORIZE = 'authorize';
 const XENDIT = 'xendit';
 const PADDLE = 'paddle';
+const PAYSUITE = 'paysuite';
 
 //Withdraw
 const WITHDRAW_STATUS_PENDING = 1;

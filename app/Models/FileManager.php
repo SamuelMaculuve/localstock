@@ -46,9 +46,9 @@ class FileManager extends Model
             // WATERMARK LOGIC
             // ---------------------------------------------------------------------
             // Check if watermark should be applied
-            // $is_watermark is boolean, getOption('water_mark_img') returns path or null
-            $watermarkImage = getOption('water_mark_img');
-            if ($is_watermark && !empty($watermarkImage) && !$is_main_file) {
+            // $is_watermark is boolean. If no custom image is set in admin settings,
+            // the default "Stock›local" watermark (public/assets/images) is used.
+            if ($is_watermark && !$is_main_file) {
 
             try {
                 $manager = new ImageManager(new Driver());
@@ -72,19 +72,20 @@ class FileManager extends Model
                 $watermark = $manager->read($watermarkPath);
 
                 // Mantemos a transparência original da imagem da marca (PNG recomendado).
-                // Evita artefactos visuais causados por remoção automática de fundo.
-                $wmWidth = (int) max(48, $image->width() * 0.12);
-                $wmHeight = (int) ($wmWidth * ($watermark->height() / max(1, $watermark->width())));
+                // Proporções iguais à referência (PAP_2296_Marca.de.Agua.jpg):
+                // logótipo com ~11% da largura da foto, passo horizontal ~1,73x a
+                // largura do logótipo e passo vertical ~0,70x, linhas desfasadas meio passo.
+                $wmWidth = (int) max(60, $image->width() * 0.108);
+                $wmHeight = (int) max(1, $wmWidth * ($watermark->height() / max(1, $watermark->width())));
                 $watermark->resize($wmWidth, $wmHeight);
 
                 // Opacidade configurável em Admin → Definições → Application Settings (1–100).
-                $opacity = (int) getOption('watermark_opacity', 7);
+                $opacity = (int) getOption('watermark_opacity', 37);
                 $opacity = max(1, min(100, $opacity));
 
-                // Grelha diagonal limpa: desloca metade do passo em linhas alternadas.
-                // Isso remove o efeito de colunas verticais.
-                $spacingX = (int) max(70, $wmWidth * 1.45);
-                $spacingY = (int) max(60, $wmHeight * 1.30);
+                // Grelha com linhas alternadas desfasadas meio passo.
+                $spacingX = (int) max(80, $wmWidth * 1.73);
+                $spacingY = (int) max(30, $wmWidth * 0.70);
                 $row = 0;
 
                 for ($y = -$wmHeight; $y < $image->height() + $wmHeight; $y += $spacingY) {
@@ -162,15 +163,18 @@ class FileManager extends Model
 
     private function getWatermarkImage()
     {
+        $default = public_path('assets/images/watermark-stocklocal.png');
+        $default = file_exists($default) ? $default : null;
+
         $fileManagerId = getOption('water_mark_img');
         if (empty($fileManagerId)) {
-            return null;
+            return $default;
         }
 
         $fileManager = self::find($fileManagerId);
         if (!$fileManager) {
             Log::warning('Watermark FileManager not found: ' . $fileManagerId);
-            return null;
+            return $default;
         }
 
         $driver = config('app.STORAGE_DRIVER');
@@ -184,11 +188,11 @@ class FileManager extends Model
                 return $localPath;
             }
             Log::warning('Watermark file not found on disk: ' . $fileManager->path);
-            return null;
+            return $default;
         }
 
         $url = getSettingImage('water_mark_img');
-        return $this->downloadWatermarkFromUrl($url);
+        return $this->downloadWatermarkFromUrl($url) ?? $default;
     }
 
     public function removeFile()

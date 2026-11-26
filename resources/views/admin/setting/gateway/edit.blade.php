@@ -119,6 +119,12 @@
                     @endif
                 </div>
 
+                @if ($gateway->gateway_slug == 'paysuite')
+                    <div class="col-md-12">
+                        <small class="text-muted">{{ __('Webhook URL: leave empty to use this site\'s webhook') }} ({{ route('payment.paysuite.webhook') }}). {{ __('If you set another URL, LocalStock payments are only confirmed when the customer returns to the site.') }}</small>
+                    </div>
+                @endif
+
                 @if ($gateway->gateway_slug == 'bank')
                     <div class="row rg-20">
                         <div class="col-md-12 mt-20">

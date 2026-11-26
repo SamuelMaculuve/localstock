@@ -19,14 +19,29 @@ class UserSeeder extends Seeder
         $admin = User::firstOrCreate(
             ['email' => 'admin@localstock.com'],
             [
-                'name' => 'Administrador',
+                'name' => 'Stocklocal',
                 'email' => 'admin@localstock.com',
                 'password' => Hash::make('123456'),
                 'email_verified_at' => now(),
             ]
         );
 
-        $this->command->info('✓ Admin criado: admin@localstock.com / senha: 123456');
+        // slug não está no $fillable do User; é necessário para o link de autor nos produtos
+        if (empty($admin->slug)) {
+            $admin->forceFill(['slug' => 'stocklocal'])->save();
+        }
+
+        // Role Super Admin com todas as permissões do painel (guard admin_web)
+        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        $superAdmin = \Spatie\Permission\Models\Role::firstOrCreate(
+            ['name' => 'Super Admin', 'guard_name' => 'admin_web']
+        );
+        $superAdmin->syncPermissions(
+            \Spatie\Permission\Models\Permission::where('guard_name', 'admin_web')->get()
+        );
+        $admin->syncRoles([$superAdmin]);
+
+        $this->command->info('✓ Admin criado: admin@localstock.com / senha: 123456 (Super Admin)');
 
         // Criar Customer Normal (Utilizador Simples)
         $customerNormal = Customer::firstOrCreate(

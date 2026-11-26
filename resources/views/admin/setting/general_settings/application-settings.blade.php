@@ -161,7 +161,7 @@
                             <div class="col-xxl-4 col-lg-6 pt-3">
                                 <label for="watermark_opacity" class="zForm-label">{{ __('Watermark opacity') }} <span class="text-danger">*</span></label>
                                 <input type="number" name="watermark_opacity" id="watermark_opacity" min="1" max="100"
-                                       value="{{ getOption('watermark_opacity', 7) }}" class="form-control zForm-control" required>
+                                       value="{{ getOption('watermark_opacity', 37) }}" class="form-control zForm-control" required>
                                 <small class="text-muted">{{ __('1 = more transparent, 100 = fully visible') }}</small>
                             </div>
                             <div class="col-xxl-4 col-lg-6 pt-3">
